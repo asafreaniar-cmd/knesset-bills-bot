@@ -1,0 +1,53 @@
+name: Update Bills Database
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          pip install --no-cache-dir \
+            requests \
+            python-docx \
+            pdfplumber \
+            python-dotenv \
+            huggingface_hub
+
+      - name: Create data directories
+        run: mkdir -p data/db data/raw data/logs data/metadata data/text
+
+      - name: Download current DB from HuggingFace
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - << 'EOF'
+          import os
+          from huggingface_hub import hf_hub_download
+          path = hf_hub_download(
+              repo_id="asafreaniar/knesset-bills-bot",
+              repo_type="space",
+              filename="data/db/bills.db",
+              local_dir=".",
+              token=os.environ["HF_TOKEN"],
+          )
+          print(f"Downloaded DB to: {path}")
+          EOF
+
+      - name: Fetch new bills and deploy
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO_ID: asafreaniar/knesset-bills-bot
+        run: python update_and_deploy.py

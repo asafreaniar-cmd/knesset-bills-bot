@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -247,14 +248,48 @@ async def cmd_update(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     _clear_state(context)
     from index.database import count_bills
     total = count_bills()
-    await update.message.reply_text(
-        f"📊 מצב המאגר: {total} הצעות חוק.\n\n"
-        f"ℹ️ כדי לעדכן עם הצעות חדשות מאתר הכנסת,\n"
-        f"הרץ מהמחשב האישי:\n\n"
-        f"python update_and_deploy.py\n\n"
-        f"הסקריפט מוריד הצעות חדשות ומעלה את המאגר לענן אוטומטית.",
-        reply_markup=MAIN_KEYBOARD,
-    )
+
+    github_token = os.getenv("GITHUB_TOKEN", "")
+    github_repo  = os.getenv("GITHUB_REPO", "")
+
+    if not github_token or not github_repo:
+        await update.message.reply_text(
+            f"📊 מצב המאגר: {total} הצעות חוק.\n\n"
+            f"⚙️ עדכון אוטומטי לא מוגדר עדיין.",
+            reply_markup=MAIN_KEYBOARD,
+        )
+        return
+
+    import requests as _req
+    try:
+        resp = _req.post(
+            f"https://api.github.com/repos/{github_repo}/actions/workflows/update_bills.yml/dispatches",
+            headers={
+                "Authorization": f"Bearer {github_token}",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+            json={"ref": "main"},
+            timeout=10,
+        )
+        if resp.status_code == 204:
+            await update.message.reply_text(
+                f"🔄 עדכון הופעל בהצלחה!\n"
+                f"מצב נוכחי: {total} הצעות חוק.\n\n"
+                f"⏳ הבוט יתעדכן תוך כ-3-5 דקות.",
+                reply_markup=MAIN_KEYBOARD,
+            )
+        else:
+            await update.message.reply_text(
+                f"❌ שגיאה בהפעלת העדכון ({resp.status_code}).",
+                reply_markup=MAIN_KEYBOARD,
+            )
+    except Exception as exc:
+        logger.exception("GitHub dispatch error")
+        await update.message.reply_text(
+            f"❌ שגיאת תקשורת עם GitHub: {exc}",
+            reply_markup=MAIN_KEYBOARD,
+        )
 
 
 # ---------------------------------------------------------------------------
