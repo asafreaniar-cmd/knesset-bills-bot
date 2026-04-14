@@ -1,0 +1,20 @@
+# Telegram
+python-telegram-bot>=21.0
+
+# HTTP client (OData + file downloads)
+requests>=2.31.0
+
+# PDF extraction
+pdfplumber>=0.11.0
+
+# Word document extraction
+python-docx>=1.1.0
+
+# Environment variables
+python-dotenv>=1.0.0
+
+# AI summaries (optional — remove if GEMINI_API_KEY is not set)
+google-genai>=1.0
+
+# Health server (required for HuggingFace Spaces)
+aiohttp>=3.9.0
